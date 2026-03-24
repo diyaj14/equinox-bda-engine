@@ -13,6 +13,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from bda_engine import EquinoxBDAEngine
 from equinox_engine.verdict_engine import EquinoxVerdictEngine
+from sentinel_officer import SentinelStaffOfficer
 
 # Page Config
 st.set_page_config(page_title="EQUINOX | Advanced Vision", page_icon="🌑", layout="wide")
@@ -657,8 +658,51 @@ with tab2:
                     </div>
                     """, unsafe_allow_html=True)
 
+                    # STORE STATE FOR CHAT PERSISTENCE
+                    st.session_state.last_bda_report = report
+                    st.session_state.last_path_post = path_post
+                    st.session_state.last_bda_intrep = intrep
+                    st.session_state.bda_complete = True
 
-            os.remove(path_pre); os.remove(path_post)
+            # DO NOT cleanup immediately - the VLM needs path_post for the chat
+    
+    # ---------------------------------------------------------
+    # PHASE 3: PERSISTENT COMMANDER'S CHAT (SENTINEL VLM)
+    # ---------------------------------------------------------
+    if st.session_state.get("bda_complete"):
+        st.markdown("---")
+        st.markdown("<div class='neo-card'>", unsafe_allow_html=True)
+        st.markdown("#### 💬 SENTINEL — AI STAFF OFFICER")
+        
+        if "messages" not in st.session_state:
+            st.session_state.messages = []
+
+        # Display chat history
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+
+        # Chat interaction
+        if prompt := st.chat_input("Task SENTINEL for specific battlefield assessment..."):
+            st.session_state.messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            with st.chat_message("assistant"):
+                with st.spinner("SENTINEL ANALYZING FEED..."):
+                    try:
+                        officer = SentinelStaffOfficer(model="llava")
+                        report = st.session_state.last_bda_report
+                        path_post = st.session_state.last_path_post
+                        
+                        bda_summary = f"Craters: {len(report.get('craters', []))}, Destroyed: {len(report['destroyed'])}, Damaged: {len(report['damaged'])}"
+                        response = officer.analyze_strike(path_post, prompt, bda_stats=bda_summary)
+                        st.markdown(response)
+                        st.session_state.messages.append({"role": "assistant", "content": response})
+                    except Exception as e:
+                        st.error(f"SENTINEL OFFLINE: {str(e)}")
+        st.markdown("</div>", unsafe_allow_html=True)
+
     st.markdown('</div>', unsafe_allow_html=True)
 
 # Footer
