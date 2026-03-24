@@ -1,0 +1,44 @@
+NEW
+Splice localization network
+10%
+Hardest to implement
+What it catches: Inpainting, diffusion-based erasure, and region replacement — the attacks that defeat ELA and ViT because the manipulated region has never been JPEG-compressed separately and looks statistically coherent.
+
+How it works: A dedicated segmentation model (MantraNet, MVSS-Net, or HiFi-IFDL) outputs a pixel-level binary mask of tampered regions. Unlike the full-image ViT classification, this localizes where the manipulation is — critical for BDA analysis where only a small zone (the crater, the runway) is altered.
+
+Why 10%: When it fires, it's high-precision. But it requires a second trained model, and its false-positive rate on complex satellite scenes (mixed land cover) is non-trivial. Complement to ViT, not a replacement — they have low score correlation because they look at different signal spaces.
+MantraNet (OpenCV DNN)
+MVSS-Net (PyTorch)
+~50MB model
+Free weights available
+NEW
+GAN fingerprint detector
+5%
+Easier to implement
+What it catches: Modern diffusion-generated patches (Stable Diffusion, DALL-E inpainting) leave characteristic upsampling artifacts — periodic patterns at specific frequencies that are invisible to the eye and defeat ELA, but are reliably detectable via learned frequency-space classifiers.
+
+How it works: A small CNN (UnivFD / Gragnaniello et al.) trained on the log-magnitude FFT spectrum predicts whether a crop came from a GAN/diffusion pipeline. Complements and partially replaces your existing frequency module — the learned version has 3× lower FP rate than the heuristic peak-detection in frequency_analyzer.py.
+
+Why 5%: High confidence when triggered on AI-generated patches, but a real adversary using diffusion specifically to defeat forensics can minimize these artifacts. Treat as a strong supporting signal, not a standalone verdict.
+UnivFD (single linear layer)
+NumPy FFT + sklearn
+No GPU needed
+Weights: ~1MB
+NEW
+Object geometry consistency
+7%
+Medium effort
+What it catches: Pasted objects (vehicles, buildings, craters) have geometric proportions that are inconsistent with the image's camera perspective model — wrong foreshortening, impossible aspect ratios for the viewing angle, or scale inconsistencies relative to known reference objects (road widths, runway markings).
+
+How it works: Extract vanishing lines from the image using Hough line detection. Build a perspective model. Check detected objects' bounding-box aspect ratios against expected ratios at that perspective angle. A tank pasted from a front-facing photo onto an oblique-angle satellite image will have the wrong foreshortening.
+
+Why 7%: Fills the geometric blind spot that shadow analysis misses (shadows require low sun angle; this works regardless of lighting). Particularly powerful for detecting pasted military vehicles which have well-known dimensional ratios. Implementation is fully free — OpenCV Hough + basic projective geometry.
+OpenCV HoughLinesP
+Projective geometry
+No ML required
+Free, fast
+UPGRADE
+Frequency module → replace with learned GAN detector
+was 7-10%, now 3%
+Recommendation: The existing heuristic frequency module (FFT peak detection + DCT block analysis) has overlapping coverage with ELA and high FP rates on satellite scenes. Rather than removing it, demote it to a 3% sanity-check signal and route its conceptual purpose to the new GAN fingerprint detector above. The two together at 5%+3% = 8% outperform the original single module at 10%.
+the implementation should happen free of cost first develop a plan in 200 words
